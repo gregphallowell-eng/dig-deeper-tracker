@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Dig Deeper">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <title>Dig Deeper Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #121216;
+      --surface-elevated: #1c1c22;
+      --surface-hover: #24242c;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --text: #ffffff;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --move: #fa114f;
+      --exercise: #92e82a;
+      --stand: #00d2ff;
+      --done-bg: rgba(146, 232, 42, 0.14);
+      --done-border: rgba(146, 232, 42, 0.42);
+      --done-text: #a8f24d;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 18px 14px 40px;
+      line-height: 1.4;
+    }
+
+    .app-shell {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: linear-gradient(145deg, #17171d 0%, #0d0d10 100%);
+    }
+
+    .brand-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--move);
+      margin-bottom: 3px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input[type="date"],
+    input[type="number"] {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    input[type="date"]:focus,
+    input[type="number"]:focus {
+      border-color: var(--stand);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--move); color: #ffffff; }
+    .btn-secondary { background: var(--surface-elevated); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+    .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: var(--border-strong); }
+
+    .section-title { margin: 0; font-size: 1rem; font-weight: 600; }
+    .status-toast { font-size: 0.78rem; color: var(--text-secondary); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat-tile {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .stat-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .val-move { color: var(--move); }
+    .val-exercise { color: var(--exercise); }
+    .val-stand { color: var(--stand); }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--move), var(--stand), var(--exercise));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .cal-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cal-period-label { font-size: 0.98rem; font-weight: 600; min-width: 175px; text-align: center; }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+    }
+
+    .segmented button {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      border-radius: 999px;
+      padding: 5px 13px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .segmented button.active { background: var(--text); color: var(--bg); }
+
+    .cal-scroll { overflow-x: auto; padding-bottom: 4px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(116px, 1fr)); gap: 8px; min-width: 810px; }
+
+    .cal-dow {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding-bottom: 4px;
+    }
+
+    .day-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      min-height: 118px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .day-card.has-workout { cursor: pointer; }
+    .day-card.has-workout:hover { border-color: var(--border-strong); background: var(--surface-hover); transform: translateY(-1px); }
+    .day-card.today { border-color: var(--move); box-shadow: inset 0 0 0 1px rgba(250, 17, 79, 0.35); }
+    .day-card.is-rest { opacity: 0.75; }
+    .day-card.is-empty { background: rgba(28, 28, 34, 0.4); border-style: dashed; opacity: 0.45; }
+    .day-card.outside-month { opacity: 0.42; }
+
+    .day-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .day-date { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+    .day-card.today .day-date { color: var(--move); }
+
+    .phase-pill {
+      font-size: 0.64rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .workout-name { font-size: 0.82rem; font-weight: 600; color: var(--text); line-height: 1.25; }
+    .day-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px; }
+
+    .done-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--done-bg);
+      border: 1px solid var(--done-border);
+      color: var(--done-text);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .log-pill {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.69rem;
+      font-weight: 600;
+    }
+
+    .kcal-tag { font-size: 0.69rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-sheet {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 22px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-title { margin: 0; font-size: 1.2rem; font-weight: 700; }
+    .modal-subtitle { font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px; }
+
+    .detail-panel {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      margin: 14px 0;
+    }
+
+    .detail-heading {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--stand);
+      margin-bottom: 5px;
+    }
+
+    .detail-body { font-size: 0.86rem; color: var(--text); line-height: 1.45; }
+    .detail-equip { font-size: 0.78rem; color: var(--text-secondary); margin-top: 8px; }
+    .form-field { margin-bottom: 12px; }
+    .form-field label.field-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+    .form-field input[type="number"] { width: 100%; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .toggle-row input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--exercise); cursor: pointer; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <section class="card top-bar">
+      <div>
+        <div class="brand-eyebrow">Dig Deeper • 12-Week Programme</div>
+        <h1 class="brand-title">Workout Tracker</h1>
+        <div class="brand-sub" id="scheduleStatus">Connecting to Sheet1...</div>
+      </div>
+      <div class="controls-group">
+        <input type="date" id="startDateInput" aria-label="Start date">
+        <button class="btn btn-primary" id="setBtn" onclick="applyStartDate()">Set</button>
+        <button class="btn btn-ghost" id="clearBtn" onclick="clearSchedule()">Clear</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <h2 class="section-title">Activity Summary</h2>
+        <span class="status-toast" id="completionPctLabel">0% complete</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="stat-label">Completed</div>
+          <div class="stat-value val-exercise" id="statCompleted">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Remaining</div>
+          <div class="stat-value" id="statRemaining">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Calories</div>
+          <div class="stat-value val-move" id="statCalories">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Avg Heart Rate</div>
+          <div class="stat-value val-stand" id="statAvgHr">—</div>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="cal-header">
+        <div class="cal-nav">
+          <button class="btn btn-secondary" onclick="shiftCalendar(-1)" aria-label="Previous">&larr;</button>
+          <div class="cal-period-label" id="calPeriodLabel"></div>
+          <button class="btn btn-secondary" onclick="shiftCalendar(1)" aria-label="Next">&rarr;</button>
+          <button class="btn btn-ghost" onclick="goToToday()">Today</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Calendar view">
+          <button id="modeWeekBtn" class="active" onclick="setMode('week')">Week</button>
+          <button id="modeMonthBtn" onclick="setMode('month')">Month</button>
+        </div>
+      </div>
+      <div class="cal-scroll">
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title" style="margin-bottom:12px;">Average Heart Rate Trend</h2>
+      <canvas id="hrChart" height="105"></canvas>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="workoutModal" onclick="if(event.target===this)closeWorkoutModal()">
+    <div class="modal-sheet">
+      <h2 class="modal-title" id="modalTitle">Workout</h2>
+      <div class="modal-subtitle" id="modalSubtitle"></div>
+
+      <div class="detail-panel">
+        <div class="detail-heading">Workout Details</div>
+        <div class="detail-body" id="modalDescription"></div>
+        <div class="detail-equip" id="modalEquipment"></div>
+      </div>
+
+      <div class="form-field">
+        <label class="toggle-row">
+          <input type="checkbox" id="modalCompleted">
+          <span>Mark workout as completed</span>
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="modalCalories">Calories (kcal)</label>
+        <input type="number" id="modalCalories" min="0" step="1" placeholder="e.g. 410">
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="modalHr">Avg Heart Rate (bpm)</label>
+        <input type="number" id="modalHr" min="30" max="240" step="1" placeholder="e.g. 136">
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeWorkoutModal()">Cancel</button>
+        <button class="btn btn-primary" id="saveWorkoutBtn" onclick="saveWorkoutLog()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbw7z4jwg1_N8-NmmvYMzMwlMEWPMm2QNJJoZAn7ddzr2u-ODLlkMlUFA4JyR_Z_9w/exec';
+
+    const WORKOUT_DETAILS = {
+      'Upper Body Circuit 1': {
+        phase: 'Phase 1',
+        desc: 'Circuit-based upper body session combining compound presses and rows at a steady, athletic pace to build muscular endurance.',
+        equip: 'Dumbbells, bench or mat'
+      },
+      'Lower Body Circuit 1': {
+        phase: 'Phase 1',
+        desc: 'Lower body circuit pairing squats, hinges, and lunges to develop leg stamina and foundational strength.',
+        equip: 'Dumbbells, optional mat'
+      },
+      'Total Body Circuit': {
+        phase: 'Phase 1',
+        desc: 'Full-body alternating strength and conditioning circuit keeping effort flowing from top to bottom.',
+        equip: 'Dumbbells, mat'
+      },
+      'Steady State Cardio 1': {
+        phase: 'Phase 1',
+        desc: 'Controlled, sustained aerobic effort focused on rhythm, breathing, and aerobic base development.',
+        equip: 'None required (or bike / cardio machine)'
+      },
+      'Upper Body Circuit 2': {
+        phase: 'Phase 1',
+        desc: 'Second upper body circuit introducing varied angles and rep sequences across chest, back, and shoulders.',
+        equip: 'Dumbbells, bench or mat'
+      },
+      'Lower Body Circuit 2': {
+        phase: 'Phase 1',
+        desc: 'Second lower body circuit focusing on single-leg balance, posterior chain control, and leg endurance.',
+        equip: 'Dumbbells, mat'
+      },
+      'Chest & Back': {
+        phase: 'Phase 2',
+        desc: 'Deliberate time-under-tension pairing for chest and back with slow lowering phases to drive muscle definition.',
+        equip: 'Dumbbells, bench'
+      },
+      'Legs': {
+        phase: 'Phase 2',
+        desc: 'Tempo-driven lower body session emphasizing control through every rep of squats, hinges, and split squats.',
+        equip: 'Dumbbells, mat'
+      },
+      'Shoulders': {
+        phase: 'Phase 2',
+        desc: 'Controlled shoulder and upper-back work using slow negatives and strict form rather than momentum.',
+        equip: 'Dumbbells'
+      },
+      'Steady State Cardio 2': {
+        phase: 'Phase 2',
+        desc: 'Steady aerobic session to support recovery and conditioning across the muscle-definition block.',
+        equip: 'None required'
+      },
+      'Bis & Tris': {
+        phase: 'Phase 2',
+        desc: 'Focused biceps and triceps session using controlled tempo to maximise arm time under tension.',
+        equip: 'Dumbbells'
+      },
+      'Glutes & Abs': {
+        phase: 'Phase 2',
+        desc: 'Posterior-chain glute exercises paired with core bracing and trunk stability movements.',
+        equip: 'Dumbbells, mat'
+      },
+      'Chest': {
+        phase: 'Phase 3',
+        desc: 'Dedicated chest build workout focused on progressive weight selection and pressing power.',
+        equip: 'Dumbbells, bench'
+      },
+      'Back': {
+        phase: 'Phase 3',
+        desc: 'Dedicated back build workout targeting lat width and upper-back thickness with heavy rows and pulls.',
+        equip: 'Dumbbells, bench'
+      },
+      'Arms (Bis & Tris)': {
+        phase: 'Phase 3',
+        desc: 'Heavy arm block concentrating on biceps and triceps strength and volume.',
+        equip: 'Dumbbells'
+      },
+      'Total Body': {
+        phase: 'Phase 3',
+        desc: 'Full-body strength session bringing together multi-joint lifts across the week.',
+        equip: 'Dumbbells, bench or mat'
+      },
+      'Rest': {
+        phase: 'Recovery',
+        desc: 'Planned recovery day. Keep activity light, stay hydrated, and let muscles and joints recover.',
+        equip: 'None'
+      }
+    };
+
+    function lookupWorkout(name) {
+      if (WORKOUT_DETAILS[name]) return WORKOUT_DETAILS[name];
+      if (name && name.toLowerCase().startsWith('no excuses')) {
+        return {
+          phase: 'No Excuses',
+          desc: 'Short, focused under-25-minute session built for busy days when you still want a solid training hit.',
+          equip: 'Dumbbells, mat'
+        };
+      }
+      return {
+        phase: 'Dig Deeper',
+        desc: 'Dig Deeper training session. Log completion, calories, and average heart rate once wrapped.',
+        equip: 'Dumbbells'
+      };
+    }
+
+    async function apiGet() {
+      const res = await fetch(`${API_URL}?action=get`, { method: 'GET' });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Failed to load schedule');
+      return json.data;
+    }
+
+    async function apiPost(bodyObj) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Failed to save schedule');
+      return json.data;
+    }
+
+    let scheduleRows = [];
+    let viewMode = 'week';
+    let currentAnchor = new Date();
+    let activeRowNumber = null;
+    let hrChartInstance = null;
+
+    const todayLocalISO = new Date().toLocaleDateString('en-CA');
+    document.getElementById('startDateInput').value = todayLocalISO;
+
+    async function initApp() {
+      try {
+        const data = await apiGet();
+        renderAll(data, false);
+      } catch (err) {
+        document.getElementById('scheduleStatus').textContent = `Error: ${err.message}`;
+      }
+    }
+
+    function toLocalISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function toUKDate(isoStr) {
+      if (!isoStr) return '';
+      const parts = isoStr.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoStr;
+    }
+
+    function getMonday(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function renderAll(data, jumpToStart) {
+      scheduleRows = data || [];
+      const datedRows = scheduleRows.filter(r => r.date);
+
+      if (datedRows.length > 0) {
+        const startIso = datedRows[0].date;
+        document.getElementById('startDateInput').value = startIso;
+        document.getElementById('scheduleStatus').textContent =
+          `Start date: ${toUKDate(startIso)} • ${datedRows.length} days scheduled`;
+        if (jumpToStart) {
+          const [y, m, d] = startIso.split('-').map(Number);
+          currentAnchor = new Date(y, m - 1, d);
+        }
+      } else {
+        document.getElementById('scheduleStatus').textContent =
+          `No start date set • ${scheduleRows.length} workouts ready in Sheet1`;
+      }
+
+      renderSummary();
+      renderCalendar();
+      renderHrChart();
+    }
+
+    async function applyStartDate() {
+      const iso = document.getElementById('startDateInput').value;
+      if (!iso) return;
+      const btn = document.getElementById('setBtn');
+      btn.textContent = 'Setting...';
+      btn.disabled = true;
+
+      try {
+        const data = await apiPost({ action: 'setStartDate', startDate: iso });
+        renderAll(data, true);
+      } catch (err) {
+        alert(`Could not set start date: ${err.message}`);
+      } finally {
+        btn.textContent = 'Set';
+        btn.disabled = false;
+      }
+    }
+
+    async function clearSchedule() {
+      const confirmed = confirm(
+        'Clear all dates and logged data (Completed, Calories, Avg Heart Rate)? Your workout list in Column B will remain intact.'
+      );
+      if (!confirmed) return;
+
+      const btn = document.getElementById('clearBtn');
+      btn.textContent = 'Clearing...';
+      btn.disabled = true;
+
+      try {
+        const data = await apiPost({ action: 'clear' });
+        document.getElementById('startDateInput').value = todayLocalISO;
+        currentAnchor = new Date();
+        renderAll(data, false);
+      } catch (err) {
+        alert(`Could not clear schedule: ${err.message}`);
+      } finally {
+        btn.textContent = 'Clear';
+        btn.disabled = false;
+      }
+    }
+
+    function setMode(mode) {
+      viewMode = mode;
+      document.getElementById('modeWeekBtn').classList.toggle('active', mode === 'week');
+      document.getElementById('modeMonthBtn').classList.toggle('active', mode === 'month');
+      renderCalendar();
+    }
+
+    function shiftCalendar(delta) {
+      if (viewMode === 'week') {
+        currentAnchor.setDate(currentAnchor.getDate() + delta * 7);
+      } else {
+        currentAnchor.setMonth(currentAnchor.getMonth() + delta);
+      }
+      renderCalendar();
+    }
+
+    function goToToday() {
+      currentAnchor = new Date();
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calGrid');
+      grid.innerHTML = '';
+
+      const workoutByDate = {};
+      scheduleRows.forEach(item => {
+        if (item.date) workoutByDate[item.date] = item;
+      });
+
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(dayName => {
+        const dow = document.createElement('div');
+        dow.className = 'cal-dow';
+        dow.textContent = dayName;
+        grid.appendChild(dow);
+      });
+
+      if (viewMode === 'week') {
+        const mon = getMonday(currentAnchor);
+        const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+        document.getElementById('calPeriodLabel').textContent =
+          `${mon.getDate()} ${mon.toLocaleDateString('en-GB', { month: 'short' })} – ${sun.getDate()} ${sun.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
+
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+          grid.appendChild(createDayCard(d, workoutByDate[toLocalISO(d)], true));
+        }
+      } else {
+        const year = currentAnchor.getFullYear();
+        const month = currentAnchor.getMonth();
+        document.getElementById('calPeriodLabel').textContent =
+          new Date(year, month, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+        const firstDay = new Date(year, month, 1);
+        const gridStart = getMonday(firstDay);
+        const lastDay = new Date(year, month + 1, 0);
+        const lastMonday = getMonday(lastDay);
+        const gridEnd = new Date(lastMonday.getFullYear(), lastMonday.getMonth(), lastMonday.getDate() + 6);
+
+        for (let cur = new Date(gridStart); cur <= gridEnd; cur.setDate(cur.getDate() + 1)) {
+          const cellDate = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate());
+          const inMonth = cellDate.getMonth() === month;
+          grid.appendChild(createDayCard(cellDate, workoutByDate[toLocalISO(cellDate)], inMonth));
+        }
+      }
+    }
+
+    function createDayCard(dateObj, item, inCurrentMonth) {
+      const iso = toLocalISO(dateObj);
+      const card = document.createElement('div');
+      card.className = 'day-card';
+      if (!inCurrentMonth) card.classList.add('outside-month');
+      if (iso === todayLocalISO) card.classList.add('today');
+
+      const top = document.createElement('div');
+      top.className = 'day-top';
+
+      const dateLabel = document.createElement('span');
+      dateLabel.className = 'day-date';
+      dateLabel.textContent = `${dateObj.getDate()}/${dateObj.getMonth() + 1}`;
+      top.appendChild(dateLabel);
+
+      if (!item) {
+        card.classList.add('is-empty');
+        card.appendChild(top);
+
+        const emptyText = document.createElement('div');
+        emptyText.style.fontSize = '0.74rem';
+        emptyText.style.color = 'var(--text-muted)';
+        emptyText.textContent = 'No workout';
+        card.appendChild(emptyText);
+        return card;
+      }
+
+      const info = lookupWorkout(item.workout);
+      const phase = document.createElement('span');
+      phase.className = 'phase-pill';
+      phase.textContent = info.phase;
+      top.appendChild(phase);
+      card.appendChild(top);
+
+      card.classList.add('has-workout');
+      if (item.workout.toLowerCase() === 'rest') card.classList.add('is-rest');
+
+      const title = document.createElement('div');
+      title.className = 'workout-name';
+      title.textContent = item.workout;
+      card.appendChild(title);
+
+      const bottom = document.createElement('div');
+      bottom.className = 'day-bottom';
+
+      if (item.completed) {
+        const pill = document.createElement('span');
+        pill.className = 'done-pill';
+        pill.textContent = '✓ Done';
+        bottom.appendChild(pill);
+
+        if (item.calories !== '') {
+          const kcal = document.createElement('span');
+          kcal.className = 'kcal-tag';
+          kcal.textContent = `${Number(item.calories)} kcal`;
+          bottom.appendChild(kcal);
+        }
+      } else {
+        const logHint = document.createElement('span');
+        logHint.className = 'log-pill';
+        logHint.textContent = 'Log';
+        bottom.appendChild(logHint);
+      }
+
+      card.appendChild(bottom);
+      card.onclick = () => openWorkoutModal(item);
+      return card;
+    }
+
+    function openWorkoutModal(item) {
+      activeRowNumber = item.row;
+      const info = lookupWorkout(item.workout);
+
+      document.getElementById('modalTitle').textContent = item.workout;
+      document.getElementById('modalSubtitle').textContent =
+        `${toUKDate(item.date)} • ${info.phase}`;
+      document.getElementById('modalDescription').textContent = info.desc;
+      document.getElementById('modalEquipment').textContent = `Equipment: ${info.equip}`;
+
+      document.getElementById('modalCompleted').checked = Boolean(item.completed);
+      document.getElementById('modalCalories').value = item.calories !== '' ? item.calories : '';
+      document.getElementById('modalHr').value = item.hr !== '' ? item.hr : '';
+
+      document.getElementById('workoutModal').style.display = 'flex';
+    }
+
+    function closeWorkoutModal() {
+      document.getElementById('workoutModal').style.display = 'none';
+      activeRowNumber = null;
+    }
+
+    async function saveWorkoutLog() {
+      if (!activeRowNumber) return;
+
+      const btn = document.getElementById('saveWorkoutBtn');
+      btn.textContent = 'Saving...';
+      btn.disabled = true;
+
+      const payload = {
+        row: activeRowNumber,
+        completed: document.getElementById('modalCompleted').checked,
+        calories: document.getElementById('modalCalories').value,
+        hr: document.getElementById('modalHr').value
+      };
+
+      try {
+        const data = await apiPost({ action: 'update', payload });
+        closeWorkoutModal();
+        renderAll(data, false);
+      } catch (err) {
+        alert(`Could not save workout: ${err.message}`);
+      } finally {
+        btn.textContent = 'Save';
+        btn.disabled = false;
+      }
+    }
+
+    function renderSummary() {
+      const activeWorkouts = scheduleRows.filter(r => r.workout.toLowerCase() !== 'rest');
+      const completed = activeWorkouts.filter(r => r.completed);
+      const remaining = Math.max(0, activeWorkouts.length - completed.length);
+      const totalCals = completed.reduce((acc, r) => acc + (Number(r.calories) || 0), 0);
+      const hrEntries = completed.filter(r => Number(r.hr) > 0);
+      const avgHr = hrEntries.length
+        ? Math.round(hrEntries.reduce((acc, r) => acc + Number(r.hr), 0) / hrEntries.length)
+        : '—';
+
+      const pct = activeWorkouts.length ? Math.round((completed.length / activeWorkouts.length) * 100) : 0;
+
+      document.getElementById('statCompleted').textContent = completed.length;
+      document.getElementById('statRemaining').textContent = remaining;
+      document.getElementById('statCalories').textContent = totalCals.toLocaleString();
+      document.getElementById('statAvgHr').textContent = avgHr === '—' ? '—' : `${avgHr} bpm`;
+      document.getElementById('completionPctLabel').textContent = `${pct}% complete`;
+      document.getElementById('progressFill').style.width = `${pct}%`;
+    }
+
+    function renderHrChart() {
+      const hrPoints = scheduleRows
+        .filter(r => r.completed && Number(r.hr) > 0)
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+      const ctx = document.getElementById('hrChart').getContext('2d');
+      if (hrChartInstance) hrChartInstance.destroy();
+
+      hrChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: hrPoints.map(r => r.date ? `${r.date.slice(8, 10)}/${r.date.slice(5, 7)}` : `Row ${r.row}`),
+          datasets: [{
+            label: 'Avg Heart Rate (bpm)',
+            data: hrPoints.map(r => Number(r.hr)),
+            borderColor: '#00d2ff',
+            backgroundColor: 'rgba(0, 210, 255, 0.14)',
+            borderWidth: 2.5,
+            tension: 0.35,
+            fill: true,
+            pointRadius: 4,
+            pointBackgroundColor: '#92e82a',
+            pointBorderColor: '#000000'
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              ticks: { color: '#a1a1aa' },
+              grid: { color: 'rgba(255, 255, 255, 0.08)' }
+            },
+            y: {
+              ticks: { color: '#a1a1aa' },
+              grid: { color: 'rgba(255, 255, 255, 0.08)' }
+            }
+          }
+        }
+      });
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
