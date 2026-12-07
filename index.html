@@ -563,6 +563,7 @@
     async function apiGet() {
       const res = await fetch(`${API_URL}?action=get`, { method: 'GET' });
       const json = await res.json();
+      if (Array.isArray(json)) return json;
       if (!json.ok) throw new Error(json.error || 'Failed to load schedule');
       return json.data;
     }
